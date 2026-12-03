@@ -41,7 +41,16 @@ def gen(path, sessions=20, rounds=63, inc=2048, osl=1, block=16,
 
 
 if __name__ == "__main__":
-    out = sys.argv[1] if len(sys.argv) > 1 else "varcap.jsonl"
-    rounds = int(sys.argv[2]) if len(sys.argv) > 2 else 63
-    max_len = int(sys.argv[3]) if len(sys.argv) > 3 else 131072
-    gen(out, rounds=rounds, max_model_len=max_len)
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("out", nargs="?", default="varcap.jsonl")
+    ap.add_argument("rounds", nargs="?", type=int, default=63)
+    ap.add_argument("max_len", nargs="?", type=int, default=131072)
+    ap.add_argument("--sessions", type=int, default=20,
+                    help="sessions = closed-loop concurrency; per-turn WS "
+                         "growth = sessions * inc tokens")
+    ap.add_argument("--inc", type=int, default=2048,
+                    help="tokens appended per turn per session")
+    a = ap.parse_args()
+    gen(a.out, sessions=a.sessions, rounds=a.rounds, inc=a.inc,
+        max_model_len=a.max_len)

@@ -18,8 +18,12 @@ NVMe), reproduced with AIPerf against vLLM.
    measured win is pure prefill savings).
 
    ```bash
-   python3 gen-varcap-trace.py varcap.jsonl 63      # rounds [max_model_len]
+   python3 gen-varcap-trace.py varcap.jsonl 63 --sessions 4 --inc 2048
    ```
+
+   Size for the pool under test: the working set grows `sessions x inc`
+   tokens per turn, so the crossing lands mid-run when
+   `sessions x inc x (rounds / 2) ~= pool_tokens`.
 
 2. Replay it with closed-loop AIPerf, once per server config, same trace and
    seed (for example L1-only vs L1+L2 vs L1+L2+L3):
@@ -28,6 +32,9 @@ NVMe), reproduced with AIPerf against vLLM.
    TOKENIZER=/root/models/Qwen3-4B-Instruct-2507 \
    TRACE=varcap.jsonl PREFIX=varcap-l1 ./run-varcap.sh
    ```
+
+   AIPerf writes results under `./artifacts/<model>-<endpoint>-concurrency<N>/`
+   (relative to the CWD of the run), not next to the trace.
 
 3. Aggregate per turn and compare configs:
 
@@ -52,3 +59,6 @@ NVMe), reproduced with AIPerf against vLLM.
   (Qwen3-4B, TP2); override by passing a different value to `gen()`.
 - `WS_tok` in the analysis output is the unique KV footprint of the turn
   (sum of turn prompt tokens; chat-template overhead is negligible).
+- Turn labels follow AIPerf's `turn_index` (0-based on AIPerf 0.14.0).
+- AIPerf omits usage fields whose value is 0 (e.g. `cached_tokens` on a cold
+  turn); the analyzer treats them as 0.

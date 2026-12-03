@@ -14,6 +14,13 @@ import statistics
 import sys
 
 
+def val(metrics, key):
+    # AIPerf omits usage fields whose value is 0 (e.g. cached_tokens on a
+    # cold turn), so treat missing as 0 instead of crashing.
+    v = metrics.get(key)
+    return v["value"] if v else 0.0
+
+
 def load(path):
     by = {}
     with open(path) as f:
@@ -25,8 +32,8 @@ def load(path):
             m = r["metrics"]
             by.setdefault(t, []).append((
                 m["time_to_first_token"]["value"],
-                m["usage_prompt_tokens"]["value"],
-                m["usage_prompt_cache_read_tokens"]["value"],
+                val(m, "usage_prompt_tokens"),
+                val(m, "usage_prompt_cache_read_tokens"),
             ))
     return by
 
