@@ -22,19 +22,26 @@ def val(metrics, key):
 
 
 def load(path):
+    # Error/skipped records carry no TTFT; skip them instead of crashing.
     by = {}
+    skipped = 0
     with open(path) as f:
         for line in f:
             if not line.strip():
                 continue
             r = json.loads(line)
-            t = r["metadata"]["turn_index"]
             m = r["metrics"]
+            if "time_to_first_token" not in m:
+                skipped += 1
+                continue
+            t = r["metadata"]["turn_index"]
             by.setdefault(t, []).append((
                 m["time_to_first_token"]["value"],
                 val(m, "usage_prompt_tokens"),
                 val(m, "usage_prompt_cache_read_tokens"),
             ))
+    if skipped:
+        print(f"{path}: skipped {skipped} record(s) without TTFT")
     return by
 
 
