@@ -33,6 +33,18 @@ NVMe), reproduced with AIPerf against vLLM.
    TRACE=varcap.jsonl PREFIX=varcap-l1 FLUSH_CACHE=1 ./run-varcap.sh
    ```
 
+   To also diagnose the server from its `/metrics` endpoint during the run:
+
+   ```bash
+   METRICS_URL=http://127.0.0.1:18000/metrics \
+     TOKENIZER=/path/to/local/model \
+     TRACE=varcap.jsonl PREFIX=varcap-l1 FLUSH_CACHE=1 ./run-varcap.sh
+   ```
+
+   `run-varcap.sh` captures one snapshot before the replay and one after, then
+   writes `<PREFIX>-metrics.json`. Pass `METRICS_MODEL=<model_name>` when the
+   endpoint exposes multiple models.
+
    `FLUSH_CACHE=1` POSTs `<URL>/reset_prefix_cache?reset_external=true`
    before the run (vLLM dev-mode endpoint, requires the server to set
    `VLLM_SERVER_DEV_MODE=1`). Without it, consecutive configs share the
@@ -49,6 +61,23 @@ NVMe), reproduced with AIPerf against vLLM.
    ```bash
    python3 varcap-analysis.py varcap-l1.jsonl varcap-l2.jsonl
    ```
+
+## Metrics diagnosis
+
+`metrics-analysis.py` adds an `llm-lens`-style diagnosis to a benchmark run. It
+parses vLLM Prometheus exposition from a URL or saved file, computes queue,
+KV-cache, TTFT/TPOT, preemption, error, and prefix-cache signals, then reports
+one likely bottleneck with evidence and suggested fixes:
+
+```bash
+python3 metrics-analysis.py http://127.0.0.1:18000/metrics
+python3 metrics-analysis.py after.txt --baseline before.txt --json
+```
+
+Without `--baseline`, counters and histograms are lifetime values. With a
+baseline snapshot, the analyzer differences counters and histogram buckets to
+approximate the benchmark window. Rule thresholds and the attribution priority
+follow `llm-lens` 0.3.0.
 
 ## Reading the curve
 

@@ -11,11 +11,16 @@
 #   FLUSH_CACHE=0  POST $URL/reset_prefix_cache?reset_external=true before the
 #                  run (vLLM dev-mode endpoint; clears L1 + external/connector
 #                  cache so consecutive configs start cold and comparable)
+#   METRICS_URL=   optional vLLM /metrics endpoint; when set, capture before and
+#                  after snapshots and write $PREFIX-metrics.json
+#   METRICS_MODEL= optional model_name label filter for metrics analysis
+#   METRICS_TIMEOUT=10
 #
 # Run once per server config (L1-only vs +L2 vs +L3) with the same trace and
 # seed, then compare with varcap-analysis.py.
 set -euo pipefail
 
+SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
 AIPERF=${AIPERF:-aiperf}
 MODEL=${MODEL:-qwen3-4b}
 TOKENIZER=${TOKENIZER:?set TOKENIZER to the local model path}
@@ -26,6 +31,20 @@ REQUEST_COUNT=${REQUEST_COUNT:-$(wc -l < "$TRACE")}
 SEED=${SEED:-20261202}
 PREFIX=${PREFIX:-varcap}
 FLUSH_CACHE=${FLUSH_CACHE:-0}
+METRICS_URL=${METRICS_URL:-}
+METRICS_MODEL=${METRICS_MODEL:-}
+METRICS_TIMEOUT=${METRICS_TIMEOUT:-10}
+
+metrics_args=()
+if [ -n "$METRICS_MODEL" ]; then
+    metrics_args+=(--model "$METRICS_MODEL")
+fi
+
+if [ -n "$METRICS_URL" ]; then
+    curl -fsS --max-time "$METRICS_TIMEOUT" \
+        -H 'Accept: text/plain' \
+        "$METRICS_URL" -o "${PREFIX}-metrics-before.txt"
+fi
 
 if [ "$FLUSH_CACHE" = "1" ]; then
     # vLLM dev-mode endpoint; retries while requests/offload transfers hold
@@ -57,3 +76,16 @@ fi
   --request-count "$REQUEST_COUNT" \
   --random-seed "$SEED" \
   --profile-export-prefix "$PREFIX"
+
+if [ -n "$METRICS_URL" ]; then
+    curl -fsS --max-time "$METRICS_TIMEOUT" \
+        -H 'Accept: text/plain' \
+        "$METRICS_URL" -o "${PREFIX}-metrics-after.txt"
+    python3 "$SCRIPT_DIR/metrics-analysis.py" \
+        "${PREFIX}-metrics-after.txt" \
+        --baseline "${PREFIX}-metrics-before.txt" \
+        --timeout "$METRICS_TIMEOUT" \
+        "${metrics_args[@]}" \
+        --json > "${PREFIX}-metrics.json"
+    echo "metrics diagnosis: ${PREFIX}-metrics.json"
+fi
