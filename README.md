@@ -29,9 +29,17 @@ NVMe), reproduced with AIPerf against vLLM.
    seed (for example L1-only vs L1+L2 vs L1+L2+L3):
 
    ```bash
-   TOKENIZER=/root/models/Qwen3-4B-Instruct-2507 \
-   TRACE=varcap.jsonl PREFIX=varcap-l1 ./run-varcap.sh
+   TOKENIZER=/path/to/local/model \
+   TRACE=varcap.jsonl PREFIX=varcap-l1 FLUSH_CACHE=1 ./run-varcap.sh
    ```
+
+   `FLUSH_CACHE=1` POSTs `<URL>/reset_prefix_cache?reset_external=true`
+   before the run (vLLM dev-mode endpoint, requires the server to set
+   `VLLM_SERVER_DEV_MODE=1`). Without it, consecutive configs share the
+   surviving L1 prefix cache and the second run starts with a hit rate that
+   is impossible for a cold turn -- the A/B comparison is contaminated. The
+   reset returns `success=false` while requests or offload transfers still
+   hold blocks; `run-varcap.sh` retries up to 5 times.
 
    AIPerf writes results under `./artifacts/<model>-<endpoint>-concurrency<N>/`
    (relative to the CWD of the run), not next to the trace.
